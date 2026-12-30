@@ -1,0 +1,56 @@
+name: Build FluffyChat Windows (PR #4223)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branche du fork a compiler"
+        required: true
+        default: "krille/implement-system-tray-for-desktops"
+
+jobs:
+  build_windows:
+    runs-on: windows-latest
+    steps:
+      - name: Recuperer la branche de la PR depuis le fork
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.branch }}
+
+      - name: Installer Flutter (version .fvmrc)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Installer Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Installer Inno Setup
+        run: choco install innosetup -y
+
+      - name: Recuperer les dependances Flutter
+        run: flutter pub get
+
+      - name: Compiler FluffyChat Windows (Release)
+        run: flutter build windows --release
+
+      - name: Packager l'installeur officiel Windows
+        continue-on-error: true
+        run: ./scripts/package-windows.ps1 -BuildMode Release
+
+      - name: Uploader la version portable (recommandee pour tester)
+        uses: actions/upload-artifact@v7
+        with:
+          name: fluffychat-windows-portable-pr4223
+          path: build/windows/x64/runner/Release/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Uploader l'installeur officiel (setup.exe)
+        uses: actions/upload-artifact@v7
+        with:
+          name: fluffychat-windows-installer-pr4223
+          path: build/windows/installer/fluffychat-windows-x64-setup.exe
+          if-no-files-found: warn
+          retention-days: 7
